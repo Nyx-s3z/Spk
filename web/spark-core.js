@@ -1,26 +1,22 @@
-// Browser-friendly Spark interpreter.
-// It uses a host object instead of Node.js, so the same language can run in Chrome.
+// Browser-friendly Spark interpreter. Async execution allows terminal-based ask prompts.
 (function (global) {
   function lex(src) {
     const re = /\s+|#.*|(\d+(?:\.\d+)?)|"([^"\n]*)"|([A-Za-z_]\w*)|(==|!=|<=|>=|[-+*\/%<>=(){},;!])|(.)/g;
-    const tokens = []; let m, line = 1;
-    while ((m = re.exec(src))) {
-      const [raw, num, str, name, sym, bad] = m;
-      if (num) tokens.push({type:"num",value:Number(num),line,at:m.index});
-      else if (str !== undefined) tokens.push({type:"str",value:str,line,at:m.index});
-      else if (name) tokens.push({type:"name",value:name,line,at:m.index});
-      else if (sym) tokens.push({type:"sym",value:sym,line,at:m.index});
-      else if (bad) throw Object.assign(new Error(bad === '"' ? `Line ${line}: missing the closing "` : `Line ${line}: "${bad}" isn't allowed here`),{at:m.index});
-      line += raw.split("\n").length - 1;
+    const tokens=[];let m,line=1;
+    while((m=re.exec(src))){const[raw,num,str,name,sym,bad]=m;
+      if(num)tokens.push({type:"num",value:Number(num),line,at:m.index});
+      else if(str!==undefined)tokens.push({type:"str",value:str,line,at:m.index});
+      else if(name)tokens.push({type:"name",value:name,line,at:m.index});
+      else if(sym)tokens.push({type:"sym",value:sym,line,at:m.index});
+      else if(bad)throw Object.assign(new Error(bad==='"'?\`Line \${line}: missing the closing "\`:\`Line \${line}: "\${bad}" isn't allowed here\`),{at:m.index});
+      line+=raw.split("\n").length-1;
     }
-    tokens.push({type:"end",value:"end of file",line,at:src.length}); return tokens;
+    tokens.push({type:"end",value:"end of file",line,at:src.length});return tokens;
   }
-  function parse(tokens) {
-    let pos=0; const peek=()=>tokens[pos], next=()=>tokens[pos++];
-    const is=v=>peek().type!=="str" && peek().value===v;
-    const fail=what=>{const before=tokens[pos-1],t=peek(),bad=!before||t.line===before.line?t:before;throw Object.assign(new Error(`Line ${bad.line}: expected ${what} here`),{at:bad.at});};
-    const eat=v=>is(v)?next():fail("a "+v);
-    const ident=()=>peek().type==="name"?next().value:fail("a name or value");
+  function parse(tokens){
+    let pos=0;const peek=()=>tokens[pos],next=()=>tokens[pos++],is=v=>peek().type!=="str"&&peek().value===v;
+    const fail=what=>{const before=tokens[pos-1],t=peek(),bad=!before||t.line===before.line?t:before;throw Object.assign(new Error(\`Line \${bad.line}: expected \${what} here\`),{at:bad.at});};
+    const eat=v=>is(v)?next():fail("a "+v),ident=()=>peek().type==="name"?next().value:fail("a name or value");
     function block(){eat("{");const body=[];while(!is("}")){if(peek().type==="end")fail("a }");body.push(statement());}eat("}");return body;}
     function list(item){eat("(");const out=[];while(!is(")")){out.push(item());if(!is(")"))eat(",");}eat(")");return out;}
     function statement(){const n=command();if(!["if","while","repeat","func","button","container","onClick"].includes(n.type)){if(is(";"))next();else if(peek().type!=="end"&&!is("}")&&peek().line===tokens[pos-1].line)fail("a ; or a new line");}return n;}
@@ -49,41 +45,38 @@
   }
   const same=(a,b)=>typeof a==="string"&&typeof b==="string"?a.toLowerCase()===b.toLowerCase():a===b;
   const ops={"+":(a,b)=>a+b,"-":(a,b)=>a-b,"*":(a,b)=>a*b,"/":(a,b)=>a/b,"%":(a,b)=>a%b,"<":(a,b)=>a<b,">":(a,b)=>a>b,"<=":(a,b)=>a<=b,">=":(a,b)=>a>=b,"==":same,"!=":(a,b)=>!same(a,b),and:(a,b)=>Boolean(a&&b),or:(a,b)=>Boolean(a||b)};
-  class Return {constructor(value){this.value=value;}}
-  function execute(source, host) {
-    const buttons=[];let last=-1,lastElement=null;
-    const root=Object.create(null);
+  class Return{constructor(value){this.value=value;}}
+  async function execute(source,host){
+    const buttons=[];let last=-1;const root=Object.create(null);
     function find(scope,name){if(!(name in scope))throw new Error('"'+name+'" is not defined');while(!Object.hasOwn(scope,name))scope=Object.getPrototypeOf(scope);return scope;}
-    function draw(message){host.draw(message);}
-    function run(node,scope){
-      if(Array.isArray(node)){for(const n of node)run(n,scope);return;}
+    async function run(node,scope){
+      if(Array.isArray(node)){for(const n of node)await run(n,scope);return;}
       switch(node.type){
-        case "value":return node.value;
-        case "var":return find(scope,node.name)[node.name];
-        case "let":scope[node.name]=run(node.value,scope);return;
-        case "assign":find(scope,node.name)[node.name]=run(node.value,scope);return;
-        case "print":host.print(String(run(node.value,scope)));return;
-        case "screen":{const id=["heading","text","image","input"].includes(node.what)?buttons.length:undefined;draw({what:node.what,value:String(run(node.value,scope)),id});if(id!==undefined){last=id;buttons.push({body:[],scope});}return;}
-        case "link":{const id=buttons.length;draw({what:"link",value:String(run(node.label,scope)),url:String(run(node.url,scope)),id});last=id;buttons.push({body:[],scope});return;}
-        case "style":draw({what:"style",property:String(run(node.property,scope)),value:String(run(node.value,scope))});return;
-        case "page":draw({what:"page",value:String(run(node.name,scope))});return;
-        case "container":draw({what:"container",action:"start"});run(node.body,scope);draw({what:"container",action:"end"});return;
-        case "onClick":if(last<0)throw new Error("on click must come after an element");buttons[last]={body:node.body,scope};return;
-        case "button":{const id=buttons.length;draw({what:"button",value:String(run(node.label,scope)),id});last=id;buttons.push({body:node.body,scope});return;}
-        case "not":return !run(node.value,scope);
-        case "op":return ops[node.op](run(node.left,scope),run(node.right,scope));
-        case "ask":return scope.answer=host.ask(String(run(node.prompt,scope)));
-        case "repeat":{const n=run(node.times,scope);for(let i=0;i<n;i++)run(node.body,scope);return;}
-        case "if":run(run(node.test,scope)?node.body:node.other,scope);return;
-        case "while":{let guard=0;while(run(node.test,scope)){if(++guard>100000)throw new Error("Loop stopped: too many repetitions.");run(node.body,scope);}return;}
-        case "func":scope[node.name]={...node,scope};return;
-        case "return":throw new Return(run(node.value,scope));
-        case "call":{const fn=find(scope,node.name)[node.name];if(fn?.type!=="func")throw new Error('"'+node.name+'" is not a function');const local=Object.create(fn.scope);fn.params.forEach((p,i)=>local[p]=run(node.args[i]??{type:"value",value:0},scope));try{run(fn.body,local);}catch(e){if(e instanceof Return)return e.value;throw e;}return 0;}
+        case"value":return node.value;
+        case"var":return find(scope,node.name)[node.name];
+        case"let":scope[node.name]=await run(node.value,scope);return;
+        case"assign":find(scope,node.name)[node.name]=await run(node.value,scope);return;
+        case"print":host.print(String(await run(node.value,scope)));return;
+        case"screen":{const id=["heading","text","image","input"].includes(node.what)?buttons.length:undefined;host.draw({what:node.what,value:String(await run(node.value,scope)),id});if(id!==undefined){last=id;buttons.push({body:[],scope});}return;}
+        case"link":{const id=buttons.length;host.draw({what:"link",value:String(await run(node.label,scope)),url:String(await run(node.url,scope)),id});last=id;buttons.push({body:[],scope});return;}
+        case"style":host.draw({what:"style",property:String(await run(node.property,scope)),value:String(await run(node.value,scope))});return;
+        case"page":host.draw({what:"page",value:String(await run(node.name,scope))});return;
+        case"container":host.draw({what:"container",action:"start"});await run(node.body,scope);host.draw({what:"container",action:"end"});return;
+        case"onClick":if(last<0)throw new Error("on click must come after an element");buttons[last]={body:node.body,scope};return;
+        case"button":{const id=buttons.length;host.draw({what:"button",value:String(await run(node.label,scope)),id});last=id;buttons.push({body:node.body,scope});return;}
+        case"not":return !await run(node.value,scope);
+        case"op":{const a=await run(node.left,scope);if(node.op==="and"&&!a)return false;if(node.op==="or"&&a)return true;return ops[node.op](a,await run(node.right,scope));}
+        case"ask":return scope.answer=await host.ask(String(await run(node.prompt,scope)));
+        case"repeat":{const n=await run(node.times,scope);for(let i=0;i<n;i++)await run(node.body,scope);return;}
+        case"if":await run(await run(node.test,scope)?node.body:node.other,scope);return;
+        case"while":{let guard=0;while(await run(node.test,scope)){if(++guard>100000)throw new Error("Loop stopped: too many repetitions.");await run(node.body,scope);}return;}
+        case"func":scope[node.name]={...node,scope};return;
+        case"return":throw new Return(await run(node.value,scope));
+        case"call":{const fn=find(scope,node.name)[node.name];if(fn?.type!=="func")throw new Error('"'+node.name+'" is not a function');const local=Object.create(fn.scope);for(let i=0;i<fn.params.length;i++)local[fn.params[i]]=await run(node.args[i]??{type:"value",value:0},scope);try{await run(fn.body,local);}catch(e){if(e instanceof Return)return e.value;throw e;}return 0;}
       }
     }
-    function runClick(id){const b=buttons[id];if(b)run(b.body,b.scope);}
-    run(parse(lex(source)),root);
-    return {runClick,buttonCount:buttons.length};
+    const program=parse(lex(source));await run(program,root);
+    return{runClick:async id=>{const b=buttons[id];if(b)await run(b.body,b.scope);},buttonCount:buttons.length};
   }
   global.SparkCore={lex,parse,execute};
 })(window);
