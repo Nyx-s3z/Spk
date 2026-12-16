@@ -46,13 +46,18 @@
   function openFile(){if(dirty&&!confirm("Discard unsaved changes?"))return;$("openFile").click();}
   $("openFile").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;code.value=await file.text();currentName=file.name;dirty=false;updateName();paint();stop();event.target.value="";});
   function saveFile(){const blob=new Blob([code.value],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=currentName.endsWith(".spk")?currentName:currentName+".spk";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dirty=false;updateName();log("[Downloaded "+a.download+"]");}
-  function terminalCommand(value){
+  async function terminalCommand(value){
     const command=value.trim();
-    if(command==="/help"){log("Terminal commands: /help, /clear, /run, /stop. Spark ask prompts accept normal text.");return;}
+    if(!command)return;
+    if(command==="/help"){log("Terminal commands: /help, /clear, /run, /stop. You can also type Spark statements, e.g. print \"Hello!\"");return;}
     if(command==="/clear"){output.textContent="";return;}
     if(command==="/run"){run();return;}
     if(command==="/stop"){stop();log("[Stopped]");return;}
-    if(command){log("Unknown terminal command: "+command+". Type /help for commands.");}
+    log("> "+command);
+    try{
+      const result=await SparkCore.execute(command,{print:log,ask,draw,shouldStop:()=>false});
+      engine=result;
+    }catch(error){log("Error: "+error.message);}
   }
   terminal.addEventListener("keydown",event=>{
     if(event.key!=="Enter")return;event.preventDefault();const value=terminal.value;terminal.value="";
