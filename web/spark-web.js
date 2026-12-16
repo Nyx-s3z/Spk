@@ -36,7 +36,7 @@
   async function run(){
     stop();const thisRun=runVersion;output.textContent="";clearPreview();log("$ spark run");
     try{
-      const result=await SparkCore.execute(code.value,{print:log,ask,draw});
+      const result=await SparkCore.execute(code.value,{print:log,ask,draw,shouldStop:()=>thisRun!==runVersion});
       if(thisRun!==runVersion)return;
       engine=result;$("run").classList.add("running");log("[Spark program finished]");
     }catch(error){if(thisRun!==runVersion)return;log("Error: "+error.message);if(error.at!==undefined)log("Line "+(code.value.slice(0,error.at).split("\n").length));}
