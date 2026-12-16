@@ -1,6 +1,6 @@
 // finds mistakes so the editor can mark them red
 const { lex, parse } = require('./spark.js');
-const words = ['print', 'ask', 'let', 'var', 'repeat', 'if', 'else', 'while', 'func', 'return', 'is', 'not', 'and', 'or', 'window', 'heading', 'text', 'background', 'button'];
+const words = ['print', 'ask', 'let', 'var', 'repeat', 'if', 'else', 'while', 'func', 'return', 'is', 'not', 'and', 'or', 'window', 'heading', 'text', 'background', 'button', 'page', 'title', 'image', 'link', 'input', 'container', 'style', 'on', 'click'];
 
 module.exports = function check(code) {
   const problems = [];

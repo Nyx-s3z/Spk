@@ -56,7 +56,7 @@ function parse(tokens) {
   function statement() {
     const node = command();
     // blocks end with }, everything else ends with ;
-    if (!['if', 'while', 'repeat', 'func', 'button'].includes(node.type)) {
+    if (!['if', 'while', 'repeat', 'func', 'button', 'container', 'onClick'].includes(node.type)) {
       // a ; or a new line ends a command
       if (is(';')) next();
       else if (peek().type !== 'end' && !is('}') && peek().line === tokens[pos - 1].line) fail('a ; or a new line');
@@ -67,9 +67,14 @@ function parse(tokens) {
     if (is('let') || is('var')) { next(); const name = ident(); eat('='); return { type: 'let', name, value: expr() }; }
     if (is('print')) { next(); return { type: 'print', value: expr() }; }
     if (is('return')) { next(); return { type: 'return', value: expr() }; }
-    if (['window', 'heading', 'text', 'background'].includes(peek().value) && peek().type === 'name') {
+    if (['window', 'heading', 'text', 'background', 'title', 'image', 'input'].includes(peek().value) && peek().type === 'name') {
       return { type: 'screen', what: next().value, value: expr() };
     }
+    if (is('link')) { next(); return { type: 'link', label: expr(), url: expr() }; }
+    if (is('style')) { next(); return { type: 'style', property: expr(), value: expr() }; }
+    if (is('page')) { next(); return { type: 'page', name: expr() }; }
+    if (is('container')) { next(); return { type: 'container', body: block() }; }
+    if (is('on')) { next(); eat('click'); return { type: 'onClick', body: block() }; }
     if (is('button')) { next(); return { type: 'button', label: expr(), body: block() }; }
     if (is('repeat')) { next(); return { type: 'repeat', times: expr(), body: block() }; }
     if (is('while')) { next(); return { type: 'while', test: expr(), body: block() }; }
@@ -135,6 +140,7 @@ class Return { constructor(value) { this.value = value; } }
 
 // talks to the editor, which draws the window
 const buttons = [], clicks = [];
+let lastElement = -1;
 function send(message) {
   if (!process.env.SPARK_STUDIO) throw new Error('Windows only work inside Spark Studio');
   process.stdout.write('\x01' + JSON.stringify(message) + '\n');
@@ -171,11 +177,28 @@ function run(node, scope) {
     case 'let': scope[node.name] = run(node.value, scope); return;
     case 'assign': find(scope, node.name)[node.name] = run(node.value, scope); return;
     case 'print': console.log(run(node.value, scope)); return;
-    case 'screen': send({ what: node.what, value: String(run(node.value, scope)) }); return;
-    case 'button':
-      send({ what: 'button', value: String(run(node.label, scope)), id: buttons.length });
-      buttons.push({ body: node.body, scope });
+    case 'screen': {
+      const id = ['heading', 'text', 'image', 'input'].includes(node.what) ? buttons.length : undefined;
+      send({ what: node.what, value: String(run(node.value, scope)), id });
+      if (id !== undefined) { lastElement = id; buttons.push({ body: [], scope }); }
       return;
+    }
+    case 'link': {
+      const id = buttons.length;
+      send({ what: 'link', value: String(run(node.label, scope)), url: String(run(node.url, scope)), id });
+      lastElement = id; buttons.push({ body: [], scope }); return;
+    }
+    case 'style': send({ what: 'style', property: String(run(node.property, scope)), value: String(run(node.value, scope)) }); return;
+    case 'page': send({ what: 'page', value: String(run(node.name, scope)) }); return;
+    case 'container': send({ what: 'container', action: 'start' }); run(node.body, scope); send({ what: 'container', action: 'end' }); return;
+    case 'onClick':
+      if (lastElement < 0) throw new Error('on click must come after an element');
+      buttons[lastElement] = { body: node.body, scope }; return;
+    case 'button': {
+      const id = buttons.length;
+      send({ what: 'button', value: String(run(node.label, scope)), id });
+      lastElement = id; buttons.push({ body: node.body, scope }); return;
+    }
     case 'not': return !run(node.value, scope);
     case 'op': return ops[node.op](run(node.left, scope), run(node.right, scope));
     case 'ask': return scope.answer = input(run(node.prompt, scope));

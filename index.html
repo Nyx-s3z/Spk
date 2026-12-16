@@ -110,8 +110,8 @@
     if: 'flow', else: 'flow', while: 'flow', repeat: 'flow',
     is: 'flow', not: 'flow', and: 'flow', or: 'flow',
     func: 'func', return: 'func',
-    window: 'elements', heading: 'elements', text: 'elements', button: 'elements',
-    background: 'styling'
+    window: 'elements', page: 'elements', title: 'elements', heading: 'elements', text: 'elements', image: 'elements', link: 'elements', input: 'elements', container: 'elements', button: 'elements',
+    on: 'behavior', click: 'behavior', background: 'styling', style: 'styling'
   };
   const clean = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   let problems = [];
@@ -181,7 +181,7 @@
     file = name; dirty = false; refresh();
     return true;
   }
-  let popup = null, pending = '';
+  let popup = null, pending = '', elementStack = [], lastDrawn = null;
   const stop = () => {
     const oldChild = child;
     child = null;
@@ -192,13 +192,21 @@
   };
 
   // the window your program makes
-  function draw({ what, value, id }) {
+  function draw({ what, value, id, url, action, property }) {
     if (!popup || popup.closed) {
-      popup = window.open('', '_blank', 'width=520,height=480');
-      popup.document.body.style.cssText = 'font-family:Segoe UI,sans-serif;text-align:center;padding:24px';
+      popup = window.open('', '_blank', 'width=760,height=620');
+      popup.document.body.style.cssText = 'font-family:Segoe UI,sans-serif;padding:24px;max-width:100%;margin:0 auto';
+      elementStack = [popup.document.body];
     }
     const doc = popup.document;
-    if (what === 'window') { doc.title = value; return; }
+    if (what === 'page') { doc.title = value; doc.body.innerHTML = ''; elementStack = [doc.body]; lastDrawn = null; return; }
+    if (what === 'window' || what === 'title') { doc.title = value; return; }
+    if (what === 'container') {
+      if (action === 'start') { const box = doc.createElement('div'); box.style.cssText = 'padding:16px;margin:12px 0;border-radius:10px;border:1px solid #ddd'; elementStack[elementStack.length - 1].append(box); elementStack.push(box); }
+      else if (elementStack.length > 1) elementStack.pop();
+      return;
+    }
+    if (what === 'style') { if (lastDrawn) lastDrawn.style.setProperty(property, value); return; }
     if (what === 'background') {
       doc.body.style.background = value;
       // keep the writing readable on dark colors
@@ -206,13 +214,17 @@
       doc.body.style.color = r * 0.3 + g * 0.6 + b * 0.1 < 128 ? 'white' : 'black';
       return;
     }
-    const item = doc.createElement({ heading: 'h1', text: 'p', button: 'button' }[what]);
-    item.textContent = value;
-    if (what === 'button') {
-      item.style.cssText = 'font-size:16px;padding:10px 20px;margin:6px;cursor:pointer';
-      item.onclick = () => { if (child && child.exitCode === null) child.stdin.write('\x02' + id + '\n'); };
-    }
-    doc.body.append(item);
+    let item;
+    if (what === 'image') { item = doc.createElement('img'); item.src = value; item.alt = 'Spark image'; item.style.maxWidth = '100%'; }
+    else if (what === 'link') { item = doc.createElement('a'); item.href = url; item.textContent = value; item.target = '_blank'; item.rel = 'noopener noreferrer'; }
+    else if (what === 'input') { item = doc.createElement('input'); item.placeholder = value; item.type = 'text'; item.style.cssText = 'padding:10px;border:1px solid #aaa;border-radius:6px'; }
+    else item = doc.createElement({ heading: 'h1', text: 'p', button: 'button' }[what]);
+    if (what !== 'link' && what !== 'image' && what !== 'input') item.textContent = value;
+    if (what === 'button') item.style.cssText = 'font-size:16px;padding:10px 20px;margin:6px;cursor:pointer';
+    if (id !== undefined && what !== 'link') item.onclick = () => { if (child && child.exitCode === null) child.stdin.write('\x02' + id + '\n'); };
+    if (what === 'link') item.onclick = () => { if (child && child.exitCode === null) child.stdin.write('\x02' + id + '\n'); };
+    elementStack[elementStack.length - 1].append(item);
+    lastDrawn = item;
   }
   const getComputedStyleOf = el => (el.ownerDocument.defaultView.getComputedStyle(el).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
 
@@ -414,8 +426,16 @@
     ['func / return', 'Makes your own command (function)', 'func double(x) {\n  return x * 2\n}\nprint double(4)'],
     ['math', 'Add, subtract, multiply, divide, remainder', 'print (2 + 3) * 4 / 2 % 3'],
     ['# comment', 'A note that does not run', '# this is my game'],
-    ['window', 'Opens a new window with a title', 'window "My App"'],
-    ['background', 'Changes the window color', 'background "black"'],
+    ['window', 'Opens a simple app window', 'window "My App"'],
+    ['page', 'Opens a webpage preview. Write the other page commands on the lines after it.', 'page "My Website";\ntitle "Welcome!";\nheading "Hello world!";\ntext "My first Spark webpage.";'],
+    ['title', 'Sets the webpage or window title', 'title "My Website"'],
+    ['image', 'Displays an image from a URL', 'image "https://example.com/photo.png"'],
+    ['link', 'Creates a clickable link', 'link "Visit Google" "https://google.com"'],
+    ['input', 'Adds a text input field', 'input "Enter your name"'],
+    ['container', 'Groups webpage elements in a box', 'container {\n  heading "Inside a box"\n  text "Grouped content"\n}'],
+    ['style', 'Changes the last element appearance using a CSS property and value', 'button "Blue button"\nstyle "background" "blue"'],
+    ['on click', 'Runs Spark code when the last element is clicked', 'button "Click me"\non click {\n  print "You clicked it!"\n}'],
+    ['background', 'Changes the window or webpage background', 'background "black"'],
     ['heading', 'Big text in the window', 'heading "Welcome"'],
     ['text', 'Normal text in the window', 'text "press the button"'],
     ['button', 'A button that runs code when clicked', 'button "click me" {\n  print "clicked"\n}'],
@@ -424,8 +444,8 @@
     'print': 'output', 'ask': 'output', 'let / var': 'vars',
     'if / else': 'flow', 'is / !is': 'flow', 'and / or / not': 'flow',
     'repeat': 'flow', 'while': 'flow', 'func / return': 'func',
-    'window': 'elements', 'heading': 'elements', 'text': 'elements', 'button': 'elements',
-    'background': 'styling'
+    'window': 'elements', 'page': 'elements', 'title': 'elements', 'heading': 'elements', 'text': 'elements', 'image': 'elements', 'link': 'elements', 'input': 'elements', 'container': 'elements', 'button': 'elements', 'on click': 'behavior',
+    'background': 'styling', 'style': 'styling'
   };
   function showDocs() {
     const wanted = $('search').value.trim().toLowerCase();
