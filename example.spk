@@ -1,13 +1,22 @@
-var color = ask "favorite color?"
+# A small website built with Spark
+page "My First Spark Website" {
+  title "Welcome to Spark!"
 
-if color is "blue" or color is "green" {
-  print "cool colors!"
-} else if color == "red" {
-  print "spicy choice";
-} else {
-  print "nice!"
-}
+  container {
+    heading "Hello, world!"
+    text "I made this webpage using my own programming language."
 
-if color !is "pink" {
-  print "not pink"
+    image "https://placehold.co/600x240"
+
+    link "Visit Google" "https://google.com"
+
+    input "Type your name"
+
+    button "Click me"
+    style "background" "#2563eb"
+    style "color" "white"
+    on click {
+      print "The button was clicked!"
+    }
+  }
 }
