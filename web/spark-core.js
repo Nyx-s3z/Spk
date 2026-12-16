@@ -50,6 +50,7 @@
     const buttons=[];let last=-1;const root=Object.create(null);
     function find(scope,name){if(!(name in scope))throw new Error('"'+name+'" is not defined');while(!Object.hasOwn(scope,name))scope=Object.getPrototypeOf(scope);return scope;}
     async function run(node,scope){
+      if(host.shouldStop?.())throw new Error("Execution stopped.");
       if(Array.isArray(node)){for(const n of node)await run(n,scope);return;}
       switch(node.type){
         case"value":return node.value;
