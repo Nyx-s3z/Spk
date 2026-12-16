@@ -1,22 +1,14 @@
-# A small website built with Spark
-page "My First Spark Website" {
-  title "Welcome to Spark!"
+# A simple website made with Spark
+page "My First Website";
+title "Welcome to Spark!";
+background "#eeeeee";
 
-  container {
-    heading "Hello, world!"
-    text "I made this webpage using my own programming language."
+heading "Hello, world!";
+text "I made this webpage using my own programming language.";
+image "https://placehold.co/600x240";
+link "Visit Google" "https://google.com";
 
-    image "https://placehold.co/600x240"
-
-    link "Visit Google" "https://google.com"
-
-    input "Type your name"
-
-    button "Click me" {}
-    style "background" "#2563eb"
-    style "color" "white"
-    on click {
-      print "The button was clicked!"
-    }
-  }
+button "Click me" {}
+on click {
+  print "The button was clicked!";
 }
