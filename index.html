@@ -230,20 +230,25 @@
     write(pending);
     pending = '';
   }
-  async function run(keepTerminal = false) {
-    if (!await save()) return;
+  async function run(keepTerminal = false, source = 'file') {
+    // Running from the editor uses its current text directly; it never forces a save.
     stop();
     $('runBtn').classList.add('running');
     if (!keepTerminal) $('history').textContent = '';
     $('typed').textContent = '';
     $('out').focus();
-    // Electron can act as Node, so it runs the interpreter itself
-    const p = child = spawn(process.execPath, [path.join(__dirname, 'spark.js'), file],
+
+    const args = [path.join(__dirname, 'spark.js'), source === 'editor' ? '--editor' : file];
+    const p = child = spawn(process.execPath, args,
       { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SPARK_STUDIO: '1' } });
     p.stdout.setEncoding('utf8');
     const show = data => { if (p === child) receive(data); };
     p.stdout.on('data', show);
     p.stderr.on('data', show);
+
+    // Send the code as a JSON message, not as a temporary .spk file.
+    if (source === 'editor') p.stdin.write('\x03' + JSON.stringify($('code').value) + '\n');
+
     p.on('close', () => {
       const wasCurrent = p === child;
       if (wasCurrent) {
@@ -262,7 +267,7 @@
     if (name) load(name);
   };
   $('saveBtn').onclick = save;
-  $('runBtn').onclick = run;
+  $('runBtn').onclick = () => run(false, 'editor');
   $('stopBtn').onclick = () => { stop(); prompt(); };
   $('code').onscroll = scrollColors;
   $('code').onblur = paint;
@@ -300,7 +305,7 @@
       $('search').select();
       showDocs();
     }
-    if (e.key === 'F5') { e.preventDefault(); run(); }
+    if (e.key === 'F5') { e.preventDefault(); run(false, 'editor'); }
   };
   // Spark Terminal: commands work here, inside Studio (no separate shell needed).
   const running = () => child && child.exitCode === null && !child.killed;
