@@ -259,14 +259,14 @@
     p.stderr.on('data', show);
 
     // Send the code as a JSON message, not as a temporary .spk file.
-    if (source === 'editor') p.stdin.write('\\x03' + JSON.stringify($('code').value) + '\\n');
+    if (source === 'editor') p.stdin.write('\x03' + JSON.stringify($('code').value) + '\n');
 
     p.on('close', () => {
       const wasCurrent = p === child;
       if (wasCurrent) {
         child = null;
         $('runBtn').classList.remove('running');
-        write('\\n[finished]\\n');
+        write('\n[finished]\n');
         type('> ');
       }
     });
