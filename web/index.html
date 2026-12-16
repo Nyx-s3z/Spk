@@ -8,7 +8,11 @@
 header{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:9px 13px;background:#161b22;border-bottom:1px solid #30363d}
 header strong{font-size:16px;margin-right:12px;white-space:nowrap}button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:7px;padding:7px 12px;cursor:pointer}button:hover{background:#30363d}#run{background:#238636;border-color:#238636}#stop{color:#ff8a8a}#filename{color:#8b949e;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav{grid-row:2/4;background:#161b22;padding:10px;border-right:1px solid #30363d;overflow:auto}nav h3{font-size:10px;letter-spacing:2px;color:#8b949e;margin:8px 8px 12px}nav .file{padding:9px 10px;border-radius:6px;color:#c9d1d9;cursor:pointer}nav .file:hover,nav .active{background:#30363d}
-#editor{position:relative;min-width:0;min-height:0;background:#0d1117}#colors,#code{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:15px;border:0;outline:0;font:15px/24px Consolas,monospace;white-space:pre;overflow:auto;tab-size:2;font-variant-ligatures:none}#colors{z-index:3;pointer-events:none;color:#e6edf3;background:transparent;overflow:hidden}#code{z-index:2;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:#ffffff;selection-background-color:#264f78}
+#editor{position:relative;min-width:0;min-height:0;background:#0d1117}
+#code{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:15px;border:0;outline:0;background:transparent;color:#e6edf3;font:15px/24px Consolas,monospace;white-space:pre;overflow:auto;tab-size:2;font-variant-ligatures:none;caret-color:#fff;resize:none}
+#code:focus{outline:none}
+#code::selection{background:#264f78}
+
 .vars{color:#32bfff}.output{color:#ffe34d}.flow{color:#b58aff}.func{color:#ff9b45}.elements{color:#42dca0}.behavior{color:#ff75b8}.styling{color:#55dde0}.str{color:#a5d6a7}.num{color:#ffcc99}.com{color:#6e7681}.bad{color:#ff4d4d;text-decoration:underline wavy}
 #preview{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid #30363d;background:#161b22} .panel-title{height:36px;flex:none;padding:10px 12px;border-bottom:1px solid #30363d;color:#8b949e;font-size:10px;letter-spacing:2px;font-weight:bold}#site{width:100%;height:100%;border:0;background:white;flex:1}
 #terminal{grid-column:2/4;display:flex;flex-direction:column;min-height:0;background:#010409;border-top:1px solid #30363d}#terminal pre{margin:0;padding:10px 13px;overflow:auto;white-space:pre-wrap;flex:1;color:#c9d1d9;font:13px/20px Consolas,monospace}#terminal input{flex:none;width:100%;border:0;border-top:1px solid #30363d;background:#0d1117;color:#e6edf3;padding:11px 13px;font:13px Consolas,monospace;outline:none}#terminal input:focus{box-shadow:inset 0 0 0 1px #388bfd}#terminal input::placeholder{color:#7d8590}
@@ -19,7 +23,7 @@ nav{grid-row:2/4;background:#161b22;padding:10px;border-right:1px solid #30363d;
 <body>
 <header><strong>⚡ Spark Studio</strong><button id="new">New</button><button id="open">Open</button><button id="save">Save</button><button id="run">▶ Run</button><button id="stop">■ Stop</button><span id="filename">untitled.spk</span><button id="helpBtn" style="margin-left:auto">Help</button></header>
 <nav><h3>PROJECT</h3><div class="file active">⚡ main.spk</div><h3>SPARK</h3><div class="file" id="docsShortcut">⌘ Commands & help</div></nav>
-<div id="editor"><pre id="colors" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off"># Welcome to Spark Web!
+<div id="editor"><div id="code" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Spark code editor"># Welcome to Spark Web!
 page "My First Website";
 title "Welcome to Spark!";
 background "#f4f6fb";
@@ -29,7 +33,7 @@ text "I made this webpage using Spark.";
 button "Click me" {
   print "You clicked the button!";
 }
-</textarea></div>
+</div></div>
 <aside id="preview"><div class="panel-title">LIVE WEBSITE PREVIEW</div><iframe id="site" title="Spark website preview" sandbox="allow-same-origin"></iframe></aside>
 <section id="terminal"><div class="panel-title">⚡ SPARK TERMINAL</div><pre id="output">Spark Web ready. Press Run to execute your program.\n</pre><input id="command" type="text" placeholder="Type a terminal command (try /help)…" autocomplete="off" spellcheck="false"></section>
 <input id="openFile" type="file" accept=".spk,text/plain">

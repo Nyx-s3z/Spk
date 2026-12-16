@@ -8,14 +8,14 @@
       else if(str!==undefined)tokens.push({type:"str",value:str,line,at:m.index});
       else if(name)tokens.push({type:"name",value:name,line,at:m.index});
       else if(sym)tokens.push({type:"sym",value:sym,line,at:m.index});
-      else if(bad)throw Object.assign(new Error(bad==='"'?\`Line \${line}: missing the closing "\`:\`Line \${line}: "\${bad}" isn't allowed here\`),{at:m.index});
+      else if(bad)throw Object.assign(new Error(bad==='"'?`Line ${line}: missing the closing "`:`Line ${line}: "${bad}" isn't allowed here`),{at:m.index});
       line+=raw.split("\n").length-1;
     }
     tokens.push({type:"end",value:"end of file",line,at:src.length});return tokens;
   }
   function parse(tokens){
     let pos=0;const peek=()=>tokens[pos],next=()=>tokens[pos++],is=v=>peek().type!=="str"&&peek().value===v;
-    const fail=what=>{const before=tokens[pos-1],t=peek(),bad=!before||t.line===before.line?t:before;throw Object.assign(new Error(\`Line \${bad.line}: expected \${what} here\`),{at:bad.at});};
+    const fail=what=>{const before=tokens[pos-1],t=peek(),bad=!before||t.line===before.line?t:before;throw Object.assign(new Error(`Line ${bad.line}: expected ${what} here`),{at:bad.at});};
     const eat=v=>is(v)?next():fail("a "+v),ident=()=>peek().type==="name"?next().value:fail("a name or value");
     function block(){eat("{");const body=[];while(!is("}")){if(peek().type==="end")fail("a }");body.push(statement());}eat("}");return body;}
     function list(item){eat("(");const out=[];while(!is(")")){out.push(item());if(!is(")"))eat(",");}eat(")");return out;}
@@ -46,8 +46,8 @@
   const same=(a,b)=>typeof a==="string"&&typeof b==="string"?a.toLowerCase()===b.toLowerCase():a===b;
   const ops={"+":(a,b)=>a+b,"-":(a,b)=>a-b,"*":(a,b)=>a*b,"/":(a,b)=>a/b,"%":(a,b)=>a%b,"<":(a,b)=>a<b,">":(a,b)=>a>b,"<=":(a,b)=>a<=b,">=":(a,b)=>a>=b,"==":same,"!=":(a,b)=>!same(a,b),and:(a,b)=>Boolean(a&&b),or:(a,b)=>Boolean(a||b)};
   class Return{constructor(value){this.value=value;}}
-  async function execute(source,host){
-    const buttons=[];let last=-1;const root=Object.create(null);
+  async function execute(source,host,session){
+    const buttons=[];let last=-1;const root=session?.scope||Object.create(null);
     function find(scope,name){if(!(name in scope))throw new Error('"'+name+'" is not defined');while(!Object.hasOwn(scope,name))scope=Object.getPrototypeOf(scope);return scope;}
     async function run(node,scope){
       if(host.shouldStop?.())throw new Error("Execution stopped.");
@@ -77,7 +77,7 @@
       }
     }
     const program=parse(lex(source));await run(program,root);
-    return{runClick:async id=>{const b=buttons[id];if(b)await run(b.body,b.scope);},buttonCount:buttons.length};
+    return{runClick:async id=>{const b=buttons[id];if(b)await run(b.body,b.scope);},buttonCount:buttons.length,scope:root};
   }
-  global.SparkCore={lex,parse,execute};
+  global.SparkCore={lex,parse,execute,createSession:()=>({scope:Object.create(null)})};
 })(window);
