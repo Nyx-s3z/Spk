@@ -199,7 +199,8 @@
       elementStack = [popup.document.body];
     }
     const doc = popup.document;
-    if (what === 'window' || what === 'page' || what === 'title') { doc.title = value; return; }
+    if (what === 'page') { doc.title = value; doc.body.innerHTML = ''; elementStack = [doc.body]; lastDrawn = null; return; }
+    if (what === 'window' || what === 'title') { doc.title = value; return; }
     if (what === 'container') {
       if (action === 'start') { const box = doc.createElement('div'); box.style.cssText = 'padding:16px;margin:12px 0;border-radius:10px;border:1px solid #ddd'; elementStack[elementStack.length - 1].append(box); elementStack.push(box); }
       else if (elementStack.length > 1) elementStack.pop();
