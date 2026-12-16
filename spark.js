@@ -200,7 +200,13 @@ function run(node, scope) {
 function readEditorSource() {
   const byte = Buffer.alloc(1), bytes = [];
   for (;;) {
-    const n = fs.readSync(0, byte, 0, 1);
+    let n;
+    try { n = fs.readSync(0, byte, 0, 1); }
+    catch (e) {
+      if (e.code === 'EAGAIN') continue;
+      if (e.code === 'EOF') break;
+      throw e;
+    }
     if (n === 0 || byte[0] === 10) break;
     bytes.push(byte[0]);
   }
