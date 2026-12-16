@@ -1,0 +1,442 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Spark Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; overflow: hidden; display: grid; grid-template: auto minmax(0,1fr) 230px / 200px minmax(0,1fr);
+         background: #0d1117; color: #e6edf3; font: 14px 'Segoe UI', system-ui, sans-serif; }
+  header { grid-column: 1 / -1; display: flex; gap: 8px; padding: 10px 14px; align-items: center; background: #161b22; border-bottom: 1px solid #30363d; }
+  header b { margin-right: 14px; font-size: 16px; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 6px 14px; cursor: pointer; transition: .18s; }
+  button:hover { background: #30363d; transform: translateY(-2px); }
+  button:active { transform: scale(.95); }
+  #runBtn { background: #238636; }
+  #runBtn.running { animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px #23863655; } }
+  @keyframes appear { from { opacity: 0; transform: translateY(6px); } }
+  nav { grid-row: 2 / 4; background: #161b22; overflow: auto; padding: 8px; border-right: 1px solid #30363d; }
+  nav div { padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: .18s; animation: appear .25s; }
+  nav div:hover, nav .on { background: #30363d; padding-left: 15px; }
+  #editor { position: relative; min-height: 0; }
+  #colors, textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 12px; border: 0; outline: 0;
+    font: 16px/24px Consolas, monospace; font-variant-ligatures: none; white-space: pre; overflow: auto; tab-size: 2; }
+  #colors { overflow: hidden; pointer-events: none; }
+  textarea { resize: none; background: transparent; color: transparent; caret-color: #fff; }
+  /* Spark syntax colors: one consistent color per kind of work */
+  .vars { color: #32bfff; }             /* variables: neon blue */
+  .output { color: #ffe34d; }           /* print / ask: yellow */
+  .flow { color: #b58aff; }             /* loops / decisions: purple */
+  .func { color: #ff9b45; }             /* functions: orange */
+  .elements { color: #42dca0; }         /* visible page/window elements: green */
+  .behavior { color: #ff75b8; }         /* click behavior: pink */
+  .styling { color: #55dde0; }          /* styling: cyan */
+  .str { color: #a5d6a7; } .num { color: #ffcc99; } .com { color: #6e7681; }
+  .bad, .bad span { color: #ff4d4d; text-decoration: underline wavy #ff4d4d; }
+  #tip { position: fixed; display: none; padding: 7px 11px; border-radius: 8px; background: #2d1216; border: 1px solid #ff4d4d;
+         box-shadow: 0 8px 20px #0008; pointer-events: none; animation: appear .15s; z-index: 2; max-width: 360px; }
+  section { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid #30363d; background: #010409; }
+  h2 { margin: 0; padding: 7px 12px; font-size: 11px; letter-spacing: 2px; color: #8b949e; border-bottom: 1px solid #21262d; }
+  #out, input { font: 14px Consolas, monospace; }
+  #out { flex: 1; margin: 0; padding: 8px 12px; overflow: auto; white-space: pre-wrap; animation: appear .3s; }
+  input { padding: 9px 12px; border: 0; border-top: 1px solid #21262d; background: #0d1117; color: #e6edf3; outline: 0; }
+  #out { cursor: text; }
+  #out:focus { outline: none; }
+  #out:focus #cursor { display: inline-block; width: 8px; height: 16px; background: #e6edf3; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .screen { color: #ff6ad5; }
+  #help { position: fixed; inset: 0; background: #000a; display: flex; justify-content: center; padding-top: 70px; z-index: 3; }
+  #help[hidden] { display: none; }
+  #card { width: 520px; max-height: 75vh; display: flex; flex-direction: column; background: #161b22; border: 1px solid #30363d; border-radius: 12px; overflow: hidden; animation: appear .2s; }
+  #search { margin: 12px 12px 4px; border: 1px solid #30363d; border-radius: 8px; }
+  #search:focus { border-color: #58a6ff; box-shadow: 0 0 0 2px #1f6feb33; }
+  #list { overflow: auto; padding: 4px 14px 14px; }
+  #list .empty { padding: 14px 4px; color: #8b949e; }
+  #legend { display: flex; flex-wrap: wrap; gap: 7px 12px; padding: 7px 14px 10px; color: #8b949e; font-size: 11px; border-bottom: 1px solid #30363d; }
+  #legend span { white-space: nowrap; }
+  #legend b { font-weight: 700; }
+  #list h3 { margin: 14px 0 4px; font: bold 15px Consolas, monospace; }
+  #list h3.vars { color: #32bfff; } #list h3.output { color: #ffe34d; }
+  #list h3.flow { color: #b58aff; } #list h3.func { color: #ff9b45; }
+  #list h3.elements { color: #42dca0; } #list h3.behavior { color: #ff75b8; }
+  #list h3.styling { color: #55dde0; }
+  #list p { margin: 0 0 6px; color: #8b949e; }
+  #list pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: #010409; font: 13px Consolas, monospace; }
+</style>
+<header>
+  <b>⚡ Spark Studio</b>
+  <button id="newBtn">New</button><button id="openBtn">Open</button><button id="saveBtn">Save</button>
+  <button id="runBtn">▶ Run</button><button id="stopBtn">■ Stop</button><span id="label">untitled</span>
+  <button id="helpBtn" title="All commands" style="margin-left:auto">?</button>
+</header>
+<nav id="files"></nav>
+<div id="editor"><pre id="colors" aria-hidden="true"></pre><textarea id="code" spellcheck="false" wrap="off">print "hello!";</textarea></div>
+<div id="tip"></div>
+<div id="help" hidden>
+  <div id="card">
+    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search commands, descriptions, or examples… (Ctrl+F)">
+    <div id="legend">
+      <span><b class="vars">Blue</b> variables</span>
+      <span><b class="output">Yellow</b> output</span>
+      <span><b class="flow">Purple</b> flow</span>
+      <span><b class="func">Orange</b> functions</span>
+      <span><b class="elements">Green</b> elements</span>
+      <span><b class="behavior">Pink</b> behavior</span>
+      <span><b class="styling">Cyan</b> styling</span>
+      <span><b style="color:#ff4d4d">Red</b> errors</span>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+<section>
+  <h2>⚡ SPARK TERMINAL</h2>
+  <pre id="out" tabindex="0"><span id="history"></span><span id="typed"></span><span id="cursor"></span></pre>
+</section>
+<script>
+  const { ipcRenderer } = require('electron');
+  const { spawn } = require('child_process');
+  const fs = require('fs'), path = require('path');
+  const $ = id => document.getElementById(id);
+  let file = null, child = null, dirty = false;
+
+  const safeToLeave = () => !dirty || confirm('Throw away unsaved changes?');
+  const write = text => { $('history').textContent += text; $('out').scrollTop = 1e9; };
+
+  // colors the code and marks mistakes in red
+  const check = require(path.join(__dirname, 'check.js'));
+  // commands that do the same kind of job share a color
+  const kinds = {
+    let: 'vars', var: 'vars',
+    print: 'output', ask: 'output',
+    if: 'flow', else: 'flow', while: 'flow', repeat: 'flow',
+    is: 'flow', not: 'flow', and: 'flow', or: 'flow',
+    func: 'func', return: 'func',
+    window: 'elements', heading: 'elements', text: 'elements', button: 'elements',
+    background: 'styling'
+  };
+  const clean = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let problems = [];
+  function color(text) {
+    return text.split(/(#.*|"[^"\n]*"?|\b\w+\b)/).map(part => {
+      const kind = part[0] === '#' ? 'com' : part[0] === '"' ? 'str' : /^\d+$/.test(part) ? 'num'
+        : Object.hasOwn(kinds, part) ? kinds[part] : '';
+      return kind ? `<span class="${kind}">${clean(part)}</span>` : clean(part);
+    }).join('');
+  }
+  function paint() {
+    const code = $('code').value;
+    const caret = $('code').selectionStart;
+    const lineOf = at => code.slice(0, at).split('\n').length;
+    const typing = p => document.activeElement === $('code') &&
+      ((caret >= p.at && caret <= p.at + p.length) || (p.why.startsWith('Line') && lineOf(p.at) === lineOf(caret)));
+    problems = check(code).filter(p => !typing(p)).sort((a, b) => a.at - b.at);
+    let html = '', done = 0;
+    for (const p of problems) {
+      if (p.at < done) continue;
+      html += color(code.slice(done, p.at)) + `<span class="bad">${clean(code.slice(p.at, p.at + p.length))}</span>`;
+      done = p.at + p.length;
+    }
+    $('colors').innerHTML = html + color(code.slice(done)) + '\n\n';
+    $('tip').style.display = 'none';
+    scrollColors();
+  }
+  // show why something is red when the mouse is over it
+  function hover(e) {
+    const found = [...$('colors').querySelectorAll('.bad')].findIndex(el =>
+      [...el.getClientRects()].some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom));
+    const tip = $('tip');
+    if (found < 0) { tip.style.display = 'none'; return; }
+    const shown = problems.filter((p, i) => !i || p.at >= problems[i - 1].at + problems[i - 1].length);
+    tip.textContent = shown[found].why;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - 370) + 'px';
+    tip.style.top = e.clientY + 18 + 'px';
+  }
+  function scrollColors() {
+    $('colors').scrollTop = $('code').scrollTop;
+    $('colors').scrollLeft = $('code').scrollLeft;
+  }
+
+  function refresh() {
+    paint();
+    $('label').textContent = (file ? path.basename(file) : 'untitled') + (dirty ? ' •' : '');
+    $('files').textContent = '';
+    if (!file) return;
+    const folder = path.dirname(file);
+    for (const name of fs.readdirSync(folder).filter(n => n.endsWith('.spk'))) {
+      const row = document.createElement('div');
+      row.textContent = name;
+      if (name === path.basename(file)) row.className = 'on';
+      row.onclick = () => { if (safeToLeave()) load(path.join(folder, name)); };
+      $('files').append(row);
+    }
+  }
+  function load(name) {
+    $('code').value = fs.readFileSync(name, 'utf8');
+    file = name; dirty = false; refresh();
+  }
+  async function save() {
+    const name = file || await ipcRenderer.invoke('saveAs');
+    if (!name) return false;
+    fs.writeFileSync(name, $('code').value);
+    file = name; dirty = false; refresh();
+    return true;
+  }
+  let popup = null, pending = '';
+  const stop = () => {
+    const oldChild = child;
+    child = null;
+    if (oldChild && oldChild.exitCode === null) oldChild.kill();
+    if (popup && !popup.closed) popup.close();
+    popup = null; pending = '';
+    $('runBtn').classList.remove('running');
+  };
+
+  // the window your program makes
+  function draw({ what, value, id }) {
+    if (!popup || popup.closed) {
+      popup = window.open('', '_blank', 'width=520,height=480');
+      popup.document.body.style.cssText = 'font-family:Segoe UI,sans-serif;text-align:center;padding:24px';
+    }
+    const doc = popup.document;
+    if (what === 'window') { doc.title = value; return; }
+    if (what === 'background') {
+      doc.body.style.background = value;
+      // keep the writing readable on dark colors
+      const [r, g, b] = getComputedStyleOf(doc.body);
+      doc.body.style.color = r * 0.3 + g * 0.6 + b * 0.1 < 128 ? 'white' : 'black';
+      return;
+    }
+    const item = doc.createElement({ heading: 'h1', text: 'p', button: 'button' }[what]);
+    item.textContent = value;
+    if (what === 'button') {
+      item.style.cssText = 'font-size:16px;padding:10px 20px;margin:6px;cursor:pointer';
+      item.onclick = () => { if (child && child.exitCode === null) child.stdin.write('\x02' + id + '\n'); };
+    }
+    doc.body.append(item);
+  }
+  const getComputedStyleOf = el => (el.ownerDocument.defaultView.getComputedStyle(el).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
+
+  // separates window instructions from normal printed text
+  function receive(data) {
+    pending += data;
+    let at;
+    while ((at = pending.indexOf('\x01')) >= 0) {
+      const end = pending.indexOf('\n', at);
+      write(pending.slice(0, at));
+      if (end < 0) { pending = pending.slice(at); return; }
+      draw(JSON.parse(pending.slice(at + 1, end)));
+      pending = pending.slice(end + 1);
+    }
+    write(pending);
+    pending = '';
+  }
+  async function run(keepTerminal = false) {
+    if (!await save()) return;
+    stop();
+    $('runBtn').classList.add('running');
+    if (!keepTerminal) $('history').textContent = '';
+    $('typed').textContent = '';
+    $('out').focus();
+    // Electron can act as Node, so it runs the interpreter itself
+    const p = child = spawn(process.execPath, [path.join(__dirname, 'spark.js'), file],
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SPARK_STUDIO: '1' } });
+    p.stdout.setEncoding('utf8');
+    const show = data => { if (p === child) receive(data); };
+    p.stdout.on('data', show);
+    p.stderr.on('data', show);
+    p.on('close', () => {
+      const wasCurrent = p === child;
+      if (wasCurrent) {
+        child = null;
+        $('runBtn').classList.remove('running');
+        write('\n[finished]\n');
+        type('> ');
+      }
+    });
+  }
+
+  $('newBtn').onclick = () => { if (safeToLeave()) { file = null; dirty = false; $('code').value = ''; refresh(); } };
+  $('openBtn').onclick = async () => {
+    if (!safeToLeave()) return;
+    const name = await ipcRenderer.invoke('open');
+    if (name) load(name);
+  };
+  $('saveBtn').onclick = save;
+  $('runBtn').onclick = run;
+  $('stopBtn').onclick = () => { stop(); prompt(); };
+  $('code').onscroll = scrollColors;
+  $('code').onblur = paint;
+  document.onselectionchange = () => { if (document.activeElement === $('code')) paint(); };
+  $('code').onmousemove = hover;
+  $('code').onmouseleave = () => { $('tip').style.display = 'none'; };
+  $('code').oninput = () => { paint(); dirty = true; $('label').textContent = (file ? path.basename(file) : 'untitled') + ' •'; };
+  $('code').onkeydown = e => {
+    if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+  };
+  // Keep Ctrl+A inside the panel the user is working in.
+  // Textareas and inputs keep their normal native selection behavior.
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'a') return;
+    const active = document.activeElement;
+    if (active === $('code')) {
+      e.preventDefault();
+      $('code').select();
+    } else if (active === $('out')) {
+      e.preventDefault();
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents($('out'));
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }, true);
+
+  document.onkeydown = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      $('help').hidden = false;
+      $('search').focus();
+      $('search').select();
+      showDocs();
+    }
+    if (e.key === 'F5') { e.preventDefault(); run(); }
+  };
+  // Spark Terminal: commands work here, inside Studio (no separate shell needed).
+  const running = () => child && child.exitCode === null && !child.killed;
+  const type = text => { $('typed').textContent = text; $('out').scrollTop = 1e9; };
+  const prompt = () => type('> ');
+
+  function splitArgs(line) {
+    return [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?? m[2] ?? m[3]);
+  }
+
+  async function terminalCommand(line) {
+    const args = splitArgs(line.trim());
+    if (!args.length) { prompt(); return; }
+    const command = args[0].toLowerCase();
+
+    if (command === 'help' || (command === 'spk' && args[1]?.toLowerCase() === 'help')) {
+      write('Spark Terminal commands:\n  spk start [file.spk]  Run a Spark program\n  spk finish            Stop the running program\n  spk stop              Same as spk finish\n  clear                 Clear the terminal\n');
+      prompt(); return;
+    }
+    if (command === 'clear' || command === 'cls') {
+      $('history').textContent = ''; prompt(); return;
+    }
+    if (command !== 'spk') {
+      write(`Unknown command: ${args[0]}\nType help to see Spark Terminal commands.\n`);
+      prompt(); return;
+    }
+
+    const action = (args[1] || '').toLowerCase();
+    if (action === 'finish' || action === 'stop') {
+      if (running()) { stop(); write('[Spark program stopped]\n'); }
+      else write('No Spark program is running.\n');
+      prompt(); return;
+    }
+    if (action !== 'start') {
+      write('Usage: spk start [file.spk]  |  spk finish  |  spk stop\n');
+      prompt(); return;
+    }
+
+    let target = args.slice(2).join(' ');
+    if (target) {
+      const base = file ? path.dirname(file) : __dirname;
+      target = path.resolve(base, target);
+      if (!fs.existsSync(target) || !fs.statSync(target).isFile() || path.extname(target).toLowerCase() !== '.spk') {
+        write(`Could not find Spark file: ${target}\n`); prompt(); return;
+      }
+      if (!safeToLeave()) { prompt(); return; }
+      load(target);
+    } else if (!file) {
+      const candidates = fs.readdirSync(__dirname).filter(name => name.toLowerCase().endsWith('.spk'));
+      const main = candidates.find(name => name.toLowerCase() === 'main.spk');
+      if (!main && candidates.length === 0) {
+        write('No .spk files found. Open or create a program first.\n'); prompt(); return;
+      }
+      load(path.join(__dirname, main || candidates[0]));
+      if (!main && candidates.length > 1) write(`No main.spk found; starting ${candidates[0]}.\n`);
+    }
+    await run(true);
+    if (!running()) prompt();
+  }
+
+  $('out').onkeydown = e => {
+    const typed = $('typed').textContent;
+    if (e.ctrlKey && e.key.toLowerCase() === 'c' && !String(getSelection())) {
+      e.preventDefault();
+      if (running()) { stop(); write('^C\n[Spark program stopped]\n'); prompt(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const line = typed.startsWith('> ') ? typed.slice(2) : typed;
+      if (running()) {
+        // Keep the terminal command available even while a program is waiting for input.
+        if (/^spk\s+(finish|stop)\s*$/i.test(line.trim())) {
+          write(typed + '\n'); stop(); write('[Spark program stopped]\n'); prompt(); return;
+        }
+        if (child && child.stdin.writable) child.stdin.write(line + '\n');
+        write(typed + '\n'); type('');
+      } else {
+        write(typed + '\n');
+        type('');
+        terminalCommand(line);
+      }
+    } else if (e.key === 'Backspace') {
+      type(typed.length <= 2 && typed.startsWith('> ') ? '> ' : typed.slice(0, -1));
+      e.preventDefault();
+    } else if (e.key.length === 1) {
+      type(typed + e.key);
+      e.preventDefault();
+    } else return;
+    e.preventDefault();
+  };
+  $('out').onpaste = e => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').split(/\r?\n/)[0];
+    if (running()) type($('typed').textContent + pasted);
+    else type($('typed').textContent + pasted);
+  };
+  prompt();
+
+  // the ? menu: [name, what it does (also searched), example]
+  const docs = [
+    ['print', 'Shows words in the terminal', 'print "hello"'],
+    ['ask', 'Asks a question and waits for an answer (input)', 'var name = ask "your name?"'],
+    ['let / var', 'Saves something in a variable', 'let score = 0\nscore = score + 1'],
+    ['if / else', 'Runs code only when something is true (choices)', 'if score is 1 {\n  print "one"\n} else if score is 2 {\n  print "two"\n} else {\n  print "other"\n}'],
+    ['is / !is', 'Compares things. Also == != < > <= >=', 'if name !is "sam" { print "hi stranger" }'],
+    ['and / or / not', 'Combines checks. ! also means not', 'if score > 1 and not (score > 5) { print "ok" }'],
+    ['repeat', 'Does something a number of times (loop)', 'repeat 3 {\n  print "again"\n}'],
+    ['while', 'Keeps going as long as something is true (loop)', 'var n = 3\nwhile n > 0 {\n  print n\n  n = n - 1\n}'],
+    ['func / return', 'Makes your own command (function)', 'func double(x) {\n  return x * 2\n}\nprint double(4)'],
+    ['math', 'Add, subtract, multiply, divide, remainder', 'print (2 + 3) * 4 / 2 % 3'],
+    ['# comment', 'A note that does not run', '# this is my game'],
+    ['window', 'Opens a new window with a title', 'window "My App"'],
+    ['background', 'Changes the window color', 'background "black"'],
+    ['heading', 'Big text in the window', 'heading "Welcome"'],
+    ['text', 'Normal text in the window', 'text "press the button"'],
+    ['button', 'A button that runs code when clicked', 'button "click me" {\n  print "clicked"\n}'],
+  ];
+  const docKinds = {
+    'print': 'output', 'ask': 'output', 'let / var': 'vars',
+    'if / else': 'flow', 'is / !is': 'flow', 'and / or / not': 'flow',
+    'repeat': 'flow', 'while': 'flow', 'func / return': 'func',
+    'window': 'elements', 'heading': 'elements', 'text': 'elements', 'button': 'elements',
+    'background': 'styling'
+  };
+  function showDocs() {
+    const wanted = $('search').value.trim().toLowerCase();
+    const found = docs.filter(d => d.join(' ').toLowerCase().includes(wanted));
+    $('list').innerHTML = found.map(([name, about, example]) =>
+      `<article class="doc-result"><h3 class="${docKinds[name] || ''}">${clean(name)}</h3><p>${clean(about)}</p><pre>${clean(example)}</pre></article>`).join('') || '<p class="empty">No matches. Try a command name like <b>print</b>, <b>repeat</b>, or <b>button</b>.</p>';
+  }
+  $('helpBtn').onclick = () => { $('help').hidden = false; $('search').value = ''; showDocs(); $('search').focus(); };
+  $('search').oninput = showDocs;
+  $('help').onclick = e => { if (e.target === $('help')) $('help').hidden = true; };
+  addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = true; });
+  addEventListener('beforeunload', stop);
+  paint();
+</script>

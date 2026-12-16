@@ -1,0 +1,24 @@
+print "=== CALCULATOR ==="
+var again = "yes"
+
+while again is "yes" {
+  var a = ask "first number?"
+  var op = ask "pick + - * or /"
+  var b = ask "second number?"
+
+  if op is "+" {
+    print "answer: " + (a + b)
+  } else if op is "-" {
+    print "answer: " + (a - b)
+  } else if op is "*" {
+    print "answer: " + (a * b)
+  } else if op is "/" and b is not 0 {
+    print "answer: " + (a / b)
+  } else {
+    print "i can't do that one"
+  }
+
+  again = ask "again? (yes or no)"
+}
+
+print "bye!"

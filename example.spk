@@ -1,0 +1,13 @@
+var color = ask "favorite color?"
+
+if color is "blue" or color is "green" {
+  print "cool colors!"
+} else if color == "red" {
+  print "spicy choice";
+} else {
+  print "nice!"
+}
+
+if color !is "pink" {
+  print "not pink"
+}

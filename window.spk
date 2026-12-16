@@ -1,0 +1,10 @@
+window "My First App"
+background "black"
+heading "Click Counter"
+text "press the button!"
+
+var clicks = 0
+button "click me" {
+  clicks = clicks + 1
+  print "clicks: " + clicks
+}
