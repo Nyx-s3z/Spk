@@ -12,7 +12,7 @@ page "My First Spark Website" {
 
     input "Type your name"
 
-    button "Click me"
+    button "Click me" {}
     style "background" "#2563eb"
     style "color" "white"
     on click {
