@@ -195,11 +195,27 @@ function run(node, scope) {
   }
 }
 
+// Studio sends the unsaved editor contents as one JSON line over stdin.
+// The first line is reserved for source code; later lines remain available for ask/buttons.
+function readEditorSource() {
+  const byte = Buffer.alloc(1), bytes = [];
+  for (;;) {
+    const n = fs.readSync(0, byte, 0, 1);
+    if (n === 0 || byte[0] === 10) break;
+    bytes.push(byte[0]);
+  }
+  const message = Buffer.from(bytes).toString('utf8');
+  if (message[0] !== '\x03') throw new Error('Spark Studio did not send editor code.');
+  return JSON.parse(message.slice(1));
+}
+
 function main() {
 try {
-  // no file given (like after double-clicking the exe): ask for one
-  const file = process.argv[2] || String(input('Which file do you want to run?')).replaceAll('"', '');
-  run(parse(lex(fs.readFileSync(file, 'utf8'))), Object.create(null));
+  const target = process.argv[2];
+  const source = target === '--editor'
+    ? readEditorSource()
+    : fs.readFileSync(target || String(input('Which file do you want to run?')).replaceAll('"', ''), 'utf8');
+  run(parse(lex(source)), Object.create(null));
   // stay open and run a button's code each time it is clicked (Stop ends this)
   while (buttons.length) {
     const id = clicks.length ? clicks.shift() : Number(String(input('', true)).slice(1) || NaN);
