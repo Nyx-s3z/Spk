@@ -99,7 +99,42 @@
     else terminalCommand(value);
   });
   $("new").onclick=newFile;$("open").onclick=openFile;$("save").onclick=saveFile;$("run").onclick=run;$("stop").onclick=()=>{stop();log("[Stopped]");};
-  $("helpBtn").onclick=()=>$("help").hidden=false;$("docsShortcut").onclick=()=>$("help").hidden=false;$("closeHelp").onclick=()=>$("help").hidden=true;
+  
+  const docs = [
+    ['print', 'Shows words or a value in the terminal.', 'print "hello"\nprint 2 + 3'],
+    ['ask', 'Asks a question and waits for an answer. Store the answer in a variable.', 'var name = ask "your name?"\nprint name'],
+    ['let / var', 'Creates a variable to save information. You can update it later.', 'let score = 0\nscore = score + 1\nprint score'],
+    ['if / else', 'Runs different code depending on whether a condition is true.', 'if score is 1 {\n  print "one"\n} else if score is 2 {\n  print "two"\n} else {\n  print "other"\n}'],
+    ['is / !is', 'Compares values. Spark also supports ==, !=, <, >, <=, and >=.', 'if name !is "sam" {\n  print "hi stranger"\n}'],
+    ['and / or / not', 'Combines or reverses conditions. ! also means not.', 'if score > 1 and not (score > 5) {\n  print "ok"\n}'],
+    ['repeat', 'Repeats a block a set number of times.', 'repeat 3 {\n  print "again"\n}'],
+    ['while', 'Repeats a block while its condition stays true.', 'var n = 3\nwhile n > 0 {\n  print n\n  n = n - 1\n}'],
+    ['func / return', 'Creates your own reusable command (function). return sends a value back.', 'func double(x) {\n  return x * 2\n}\nprint double(4)'],
+    ['math', 'Use +, -, *, /, and % for addition, subtraction, multiplication, division, and remainder.', 'print (2 + 3) * 4 / 2 % 3'],
+    ['# comment', 'A note for humans. Spark ignores comment lines.', '# this is my game'],
+    ['window', 'Sets the title of the app-style preview window.', 'window "My App"'],
+    ['page', 'Starts a webpage in the live preview. Put page content commands after it.', 'page "My Website";\ntitle "Welcome!";\nheading "Hello world!";\ntext "My first Spark webpage.";'],
+    ['title', 'Sets the webpage or preview title.', 'title "My Website"'],
+    ['image', 'Displays an image using its URL.', 'image "https://example.com/photo.png"'],
+    ['link', 'Creates a clickable link.', 'link "Visit Google" "https://google.com"'],
+    ['input', 'Adds a text input field to the webpage.', 'input "Enter your name"'],
+    ['container', 'Groups webpage elements inside a bordered box.', 'container {\n  heading "Inside a box"\n  text "Grouped content"\n}'],
+    ['style', 'Changes the last created element using a CSS property and value.', 'button "Blue button"\nstyle "background" "blue"'],
+    ['on click', 'Runs Spark code when the last created element is clicked.', 'button "Click me"\non click {\n  print "You clicked it!"\n}'],
+    ['background', 'Changes the preview or webpage background color.', 'background "black"'],
+    ['heading', 'Adds a large heading to the webpage.', 'heading "Welcome"'],
+    ['text', 'Adds a normal paragraph of text.', 'text "press the button"'],
+    ['button', 'Creates a button that runs its block when clicked.', 'button "click me" {\n  print "clicked"\n}']
+  ];
+  const docKinds = {'print':'output','ask':'output','let / var':'vars','if / else':'flow','is / !is':'flow','and / or / not':'flow','repeat':'flow','while':'flow','func / return':'func','window':'elements','page':'elements','title':'elements','heading':'elements','text':'elements','image':'elements','link':'elements','input':'elements','container':'elements','button':'elements','on click':'behavior','background':'styling','style':'styling'};
+  function showDocs(){
+    const wanted=$("search").value.trim().toLowerCase();
+    const found=docs.filter(d=>d.join(" ").toLowerCase().includes(wanted));
+    $("list").innerHTML=found.map(([name,about,example])=>'<article class="doc-result"><h3 class="'+(docKinds[name]||"")+'">Command: '+escapeHTML(name)+'</h3><p><strong>What it does:</strong> '+escapeHTML(about)+'</p><p><strong>Example:</strong></p><pre>'+escapeHTML(example)+'</pre></article>').join("")||'<p class="empty">No matches. Try a command name like <b>print</b>, <b>repeat</b>, or <b>button</b>.</p>';
+  }
+  function openHelp(){ $("help").hidden=false;$("search").value="";showDocs();$("search").focus(); }
+
+  $("helpBtn").onclick=openHelp;$("docsShortcut").onclick=openHelp;$("closeHelp").onclick=()=>$("help").hidden=true;$("search").addEventListener("input",showDocs);$("help").addEventListener("click",e=>{if(e.target===$("help"))$("help").hidden=true;});
   code.addEventListener("input",()=>{dirty=true;updateName();paint();});
   code.addEventListener("keydown",event=>{
     if(event.key==="Tab"||event.key==="Enter"){event.preventDefault();insertTextAtCaret(event.key==="Tab"?"  ":"\n");}
@@ -107,6 +142,6 @@
   code.addEventListener("paste",event=>{
     event.preventDefault();insertTextAtCaret(event.clipboardData.getData("text/plain"));
   });
-  document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="o"){event.preventDefault();openFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="f"){event.preventDefault();$("help").hidden=false;}if(event.key==="F5"){event.preventDefault();run();}if(event.key==="Escape")$("help").hidden=true;});
+  document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="o"){event.preventDefault();openFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="f"){event.preventDefault();openHelp();}if(event.key==="F5"){event.preventDefault();run();}if(event.key==="Escape")$("help").hidden=true;});
   paint();updateName();terminal.placeholder="Enter a Spark CLI command… (try /help)";clearPreview();
 })();
