@@ -25,9 +25,9 @@
   }
   function paint(){
     const source=readSource(),offset=caretOffset();
-    const parts=source.split(/(#.*|"[^"\n]*"?|\b\w+\b)/g);
+    const parts=source.split(/(#.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|==|!=|<=|>=|[{}()[\],;=+*/%<>!-])/g);
     code.innerHTML=parts.map(part=>{
-      const kind=part.startsWith("#")?"com":part.startsWith('"')?"str":/^\d+(\.\d+)?$/.test(part)?"num":keywords[part]||"";
+      const kind=part.startsWith("#")?"com":part.startsWith('"')||part.startsWith("'")?"str":/^\d+(?:\.\d+)?$/.test(part)?"num":keywords[part]||(/^(==|!=|<=|>=|[{}()[\],;=+*/%<>!-])$/.test(part)?"op":"");
       return kind?'<span class="'+kind+'">'+escapeHTML(part)+'</span>':escapeHTML(part);
     }).join("");
     restoreCaret(offset);
@@ -64,7 +64,7 @@
   frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><title>Spark Preview</title></head><body></body></html>';
   function ask(question){
     log(question);terminal.placeholder="Type your answer and press Enter…";terminal.focus();
-    return new Promise(resolve=>{waitingForInput=answer=>{waitingForInput=null;terminal.placeholder="Type a terminal command (try /help)…";resolve(answer!==""&&!Number.isNaN(Number(answer))?Number(answer):answer);};});
+    return new Promise(resolve=>{waitingForInput=answer=>{waitingForInput=null;terminal.placeholder="Enter a Spark CLI command… (try /help)";resolve(answer!==""&&!Number.isNaN(Number(answer))?Number(answer):answer);};});
   }
   function stop(){runVersion++;engine=null;$("run").classList.remove("running");if(waitingForInput){waitingForInput("");}}
   async function run(){
@@ -95,7 +95,7 @@
   }
   terminal.addEventListener("keydown",event=>{
     if(event.key!=="Enter")return;event.preventDefault();const value=terminal.value;terminal.value="";
-    if(waitingForInput){log("> "+value);const resolve=waitingForInput;waitingForInput=null;terminal.placeholder="Type a terminal command (try /help)…";resolve(value);}
+    if(waitingForInput){log("> "+value);const resolve=waitingForInput;waitingForInput=null;terminal.placeholder="Enter a Spark CLI command… (try /help)";resolve(value);}
     else terminalCommand(value);
   });
   $("new").onclick=newFile;$("open").onclick=openFile;$("save").onclick=saveFile;$("run").onclick=run;$("stop").onclick=()=>{stop();log("[Stopped]");};
@@ -108,5 +108,5 @@
     event.preventDefault();insertTextAtCaret(event.clipboardData.getData("text/plain"));
   });
   document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="o"){event.preventDefault();openFile();}if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="f"){event.preventDefault();$("help").hidden=false;}if(event.key==="F5"){event.preventDefault();run();}if(event.key==="Escape")$("help").hidden=true;});
-  paint();updateName();terminal.placeholder="Type a terminal command (try /help)…";clearPreview();
+  paint();updateName();terminal.placeholder="Enter a Spark CLI command… (try /help)";clearPreview();
 })();
