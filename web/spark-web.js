@@ -25,9 +25,9 @@
   }
   function paint(){
     const source=readSource(),offset=caretOffset();
-    const parts=source.split(/(#.*|"[^"\n]*"?|\b\w+\b)/g);
+    const parts=source.split(/(#.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|==|!=|<=|>=|[{}()[\],;=+*/%<>!-])/g);
     code.innerHTML=parts.map(part=>{
-      const kind=part.startsWith("#")?"com":part.startsWith('"')?"str":/^\d+(\.\d+)?$/.test(part)?"num":keywords[part]||"";
+      const kind=part.startsWith("#")?"com":part.startsWith('"')||part.startsWith("'")?"str":/^\d+(?:\.\d+)?$/.test(part)?"num":keywords[part]||(/^(==|!=|<=|>=|[{}()[\],;=+*/%<>!-])$/.test(part)?"op":"");
       return kind?'<span class="'+kind+'">'+escapeHTML(part)+'</span>':escapeHTML(part);
     }).join("");
     restoreCaret(offset);
